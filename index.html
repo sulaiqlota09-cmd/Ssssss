@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Spice Square</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{font-family:Arial;background:#111;color:#fff;margin:0}
+header{text-align:center;padding:15px;border-bottom:2px solid orange}
+h1{color:orange}
+.container{padding:15px}
+.section{margin-top:25px}
+.item{display:flex;justify-content:space-between;margin:6px 0}
+button{background:orange;border:none;padding:6px 12px;cursor:pointer}
+#cart{background:#222;padding:15px;margin-top:20px}
+.hidden{display:none}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+background:#333;padding:10px 20px;border-radius:20px;display:none}
+.tick{font-size:60px;color:lime;text-align:center}
+input{width:100%;padding:8px;margin:6px 0}
+label{display:block;margin:6px 0}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>SPICE SQUARE</h1>
+<p>Taste That Brings You Back</p>
+<p>📍 Aman Nagar Chowkdi, Char Rasta, Bhuj-Kutch</p>
+<p>📞 87803 43199</p>
+</header>
+
+<div class="container">
+
+<div id="menu"></div>
+
+<div id="cart">
+<h3>Your Order</h3>
+<div id="items"></div>
+<p id="summary"></p>
+
+<input id="name" placeholder="Your Name">
+<input id="phone" placeholder="Your WhatsApp Number">
+
+<button onclick="getLocation()">Allow Location</button>
+
+<div id="payment" class="hidden">
+<h4>Payment Method</h4>
+<label><input type="radio" name="pay" onclick="selectCOD()"> Cash on Delivery ✔</label>
+<label><input type="radio" name="pay" onclick="selectUPI()"> UPI</label>
+<button onclick="placeOrder()">Place Order</button>
+</div>
+</div>
+
+<div id="done" class="hidden">
+<div class="tick">✔</div>
+<p style="text-align:center">Order Successfully Completed</p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+</div>
+
+<script>
+const OWNER_PHONE="918780343199";
+const resLat=23.2420,resLng=69.6669;
+
+const menuData={
+"NON-VEG PIZZA":{
+"Chicken Pizza":150,"Chicken Garlic Pizza":200,"Chicken Tandoori Pizza":220,
+"Chicken Makhani Pizza":250,"Chicken Cheese Blast Pizza":260,"Chicken Burger Pizza":270},
+"VEG PIZZA":{
+"Margherita Pizza":90,"Italian Pizza":120,"Garlic Pizza":130,
+"Paneer Tikka Pizza":160,"Paneer Punjabi Pizza":180},
+"BURGER":{
+"Chicken Burger":120,"Chicken Tandoori Burger":140,"Chicken Makhani Burger":150,
+"Tandoori Burger":90,"Veg Burger":80},
+"HOTDOG":{"Veg Hotdog":100,"Non-Veg Hotdog":150},
+"SANDWICH":{
+"Masala Cheese Sandwich":80,"Veg-Cheese Sandwich":90,
+"Chicken Tandoori Sandwich":160,"Chicken Masala Sandwich":170},
+"OTHERS":{"French Fries":60}
+};
+
+let cart=[],distance=0,total=0,paymentMode="";
+
+function buildMenu(){
+let html="";
+for(let cat in menuData){
+html+=`<div class="section"><h3>${cat}</h3>`;
+for(let item in menuData[cat]){
+html+=`<div class="item"><span>${item} ₹${menuData[cat][item]}</span>
+<button onclick="add('${item}',${menuData[cat][item]})">Add</button></div>`;
+}
+html+="</div>";
+}
+menu.innerHTML=html;
+}
+buildMenu();
+
+function toast(msg){
+let t=document.getElementById("toast");
+t.innerText=msg;t.style.display="block";
+setTimeout(()=>t.style.display="none",2000);
+}
+
+function add(n,p){
+let i=cart.find(x=>x.n===n);
+i?i.q++:cart.push({n,p,q:1});
+toast(n+" added to your cart");
+render();
+}
+
+function render(){
+let h="",s=0;
+cart.forEach(i=>{s+=i.p*i.q;h+=`${i.n} x${i.q}<br>`});
+items.innerHTML=h;
+summary.innerHTML="Items Total ₹"+s;
+}
+
+function getLocation(){
+navigator.geolocation.getCurrentPosition(pos=>{
+distance=Math.max(1,Math.ceil(calc(pos.coords.latitude,pos.coords.longitude,resLat,resLng)));
+let delivery=distance*10;
+let itemsTotal=cart.reduce((a,b)=>a+b.p*b.q,0);
+total=itemsTotal+delivery;
+
+let time=15+(distance-1)*5+(total>800?5:0);
+
+summary.innerHTML+=`
+<br>Distance: ${distance} km
+<br>Delivery Charge: ₹${delivery}
+<br>ETA: ${time} minutes
+<br><b>Total: ₹${total}</b>`;
+
+window.custMap=`https://maps.google.com/?q=${pos.coords.latitude},${pos.coords.longitude}`;
+window.eta=time;
+payment.classList.remove("hidden");
+},()=>alert("Please turn ON your location"));
+}
+
+function selectCOD(){paymentMode="COD";}
+function selectUPI(){
+paymentMode="UPI";
+window.location.href=`upi://pay?pa=8780343199@upi&pn=SpiceSquare&am=${total}&cu=INR`;
+}
+
+function placeOrder(){
+if(!paymentMode)return alert("Select payment method");
+let itemList="";
+cart.forEach(i=>itemList+=`${i.n} x${i.q}\n`);
+
+let ownerMsg=
+`NEW ORDER\nName: ${name.value}\nPhone: ${phone.value}\n\n${itemList}
+Total ₹${total}\nETA: ${window.eta} min\nLocation:\n${window.custMap}`;
+
+window.open(`https://wa.me/${OWNER_PHONE}?text=${encodeURIComponent(ownerMsg)}`);
+window.open(`https://wa.me/${phone.value}?text=${encodeURIComponent("SpiceSquare: Your order has been confirmed ✅")}`);
+
+cartBox.classList.add("hidden");
+done.classList.remove("hidden");
+}
+
+function calc(a,b,c,d){
+const R=6371;
+let x=Math.sin((c-a)*Math.PI/360)**2+
+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*
+Math.sin((d-b)*Math.PI/360)**2;
+return R*(2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x)));
+}
+</script>
+
+</body>
+</html>
